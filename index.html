@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Mini Personal Finance Tracker</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f4;
+      padding: 20px;
+    }
+    .container {
+      max-width: 700px;
+      margin: auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    h2 { text-align: center; }
+    form, .expenses, .filters {
+      margin-top: 15px;
+    }
+    label { display: block; margin-top: 10px; }
+    input, select {
+      padding: 6px;
+      width: 100%;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      margin-top: 5px;
+    }
+    button {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 4px;
+      background: #007bff;
+      color: white;
+      cursor: pointer;
+    }
+    .expense-list {
+      margin-top: 20px;
+    }
+    .expense-item {
+      background: #f9f9f9;
+      padding: 10px;
+      margin-bottom: 8px;
+      border-radius: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .expense-item span { margin-right: 10px; }
+    .edit-btn, .delete-btn {
+      background: #ffc107;
+      border: none;
+      padding: 5px 8px;
+      margin-left: 5px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .delete-btn { background: red; color: white; }
+    .total-expenses {
+      font-weight: bold;
+      font-size: 18px;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>💵 Mini Personal Finance Tracker</h2>
+
+    <div class="total-expenses" id="totalExpenses">Total Expenses: ₹0</div>
+
+    <!-- Filter Section -->
+    <div class="filters">
+      <label>Filter by Category:
+        <select id="filterCategory">
+          <option value="">All</option>
+          <option>Food</option>
+          <option>Transport</option>
+          <option>Shopping</option>
+          <option>Entertainment</option>
+          <option>Other</option>
+        </select>
+      </label>
+      <label>Filter by Date:
+        <input type="date" id="filterDate">
+      </label>
+    </div>
+
+    <!-- Expense Entry Form -->
+    <form id="expenseForm">
+      <label>Amount: <input type="number" id="amount" required></label>
+      <label>Category:
+        <select id="category" required>
+          <option value="">Select</option>
+          <option>Food</option>
+          <option>Transport</option>
+          <option>Shopping</option>
+          <option>Entertainment</option>
+          <option>Other</option>
+        </select>
+      </label>
+      <label>Date: <input type="date" id="date" required></label>
+      <label>Notes: <input type="text" id="notes"></label>
+      <button type="submit">Add Expense</button>
+    </form>
+
+    <!-- Expense List -->
+    <div class="expense-list" id="expenseList"></div>
+  </div>
+
+  <script>
+    const expenseForm = document.getElementById("expenseForm");
+    const amountInput = document.getElementById("amount");
+    const categoryInput = document.getElementById("category");
+    const dateInput = document.getElementById("date");
+    const notesInput = document.getElementById("notes");
+    const expenseList = document.getElementById("expenseList");
+    const totalExpensesEl = document.getElementById("totalExpenses");
+
+    const filterCategory = document.getElementById("filterCategory");
+    const filterDate = document.getElementById("filterDate");
+
+    let expenses = JSON.parse(localStorage.getItem("expenses")) || [];
+    let editingIndex = null;
+
+    // Render expenses
+    function renderExpenses() {
+      const filterCat = sessionStorage.getItem("filterCategory") || "";
+      const filterDt = sessionStorage.getItem("filterDate") || "";
+      filterCategory.value = filterCat;
+      filterDate.value = filterDt;
+
+      expenseList.innerHTML = "";
+      let total = 0;
+      expenses.forEach((exp, index) => {
+        if ((filterCat && exp.category !== filterCat) || (filterDt && exp.date !== filterDt)) return;
+
+        const div = document.createElement("div");
+        div.className = "expense-item";
+        div.dataset.index = index;
+
+        div.innerHTML = `
+          <span>₹<span class="amount">${exp.amount}</span></span>
+          <span class="category">${exp.category}</span>
+          <span class="date">${exp.date}</span>
+          <span class="notes">${exp.notes}</span>
+          <div>
+            <button class="edit-btn">Edit</button>
+            <button class="delete-btn">Delete</button>
+          </div>
+        `;
+        expenseList.appendChild(div);
+        total += parseFloat(exp.amount);
+      });
+      totalExpensesEl.textContent = `Total Expenses: ₹${total}`;
+    }
+
+    // Add or Edit Expense
+    expenseForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const amount = parseFloat(amountInput.value);
+      const category = categoryInput.value;
+      const date = dateInput.value;
+      const notes = notesInput.value.trim();
+
+      if (!amount || !category) return;
+
+      const expenseData = { amount, category, date, notes };
+
+      if (editingIndex !== null) {
+        expenses[editingIndex] = expenseData;
+        editingIndex = null;
+      } else {
+        expenses.push(expenseData);
+      }
+
+      localStorage.setItem("expenses", JSON.stringify(expenses));
+      expenseForm.reset();
+      renderExpenses();
+    });
+
+    // Event delegation for Edit/Delete
+    expenseList.addEventListener("click", (e) => {
+      const index = e.target.closest(".expense-item")?.dataset.index;
+      if (index === undefined) return;
+
+      if (e.target.classList.contains("delete-btn")) {
+        expenses.splice(index, 1);
+        localStorage.setItem("expenses", JSON.stringify(expenses));
+        renderExpenses();
+      }
+      if (e.target.classList.contains("edit-btn")) {
+        const exp = expenses[index];
+        amountInput.value = exp.amount;
+        categoryInput.value = exp.category;
+        dateInput.value = exp.date;
+        notesInput.value = exp.notes;
+        editingIndex = index;
+      }
+    });
+
+    // Filters
+    filterCategory.addEventListener("change", () => {
+      sessionStorage.setItem("filterCategory", filterCategory.value);
+      renderExpenses();
+    });
+    filterDate.addEventListener("change", () => {
+      sessionStorage.setItem("filterDate", filterDate.value);
+      renderExpenses();
+    });
+
+    // Live total update on amount input
+    amountInput.addEventListener("input", () => renderExpenses());
+
+    // Submit using Enter key
+    expenseForm.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        expenseForm.dispatchEvent(new Event("submit"));
+      }
+    });
+
+    // Initial render
+    renderExpenses();
+  </script>
+</body>
+</html>
